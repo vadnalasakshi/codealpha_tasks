@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Professional Image Gallery</title>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--text:#222;--primary:#2563eb}
+.dark{--bg:#121212;--card:#1f1f1f;--text:#fff}
+*{box-sizing:border-box;margin:0;padding:0;font-family:Segoe UI,sans-serif}
+body{background:var(--bg);color:var(--text);transition:.3s}
+header{background:linear-gradient(135deg,#2563eb,#06b6d4);padding:18px;color:#fff}
+.top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.controls{display:flex;gap:10px;flex-wrap:wrap}
+input,select,button{padding:10px;border-radius:8px;border:1px solid #ccc}
+button{cursor:pointer}
+.drop{margin:20px auto;width:95%;max-width:900px;border:3px dashed #2563eb;padding:30px;text-align:center;border-radius:12px;background:#fff}
+.gallery{padding:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.card{background:var(--card);border-radius:12px;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+.card img{width:100%;height:220px;object-fit:cover;cursor:pointer}
+.info{padding:12px}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.95);justify-content:center;align-items:center;z-index:9999}
+.lightbox img{max-width:85%;max-height:85%}
+.close,.prev,.next{position:absolute;color:#fff;font-size:42px;cursor:pointer}
+.close{top:20px;right:30px}
+.prev{left:25px;top:50%}
+.next{right:25px;top:50%}
+.stats{padding:10px 20px}
+</style>
+</head>
+<body>
+<header>
+<div class="top">
+<h1>📸 Professional Gallery</h1>
+<div class="controls">
+<input type="file" id="upload" multiple accept="image/*">
+<input type="text" id="search" placeholder="Search images">
+<select id="sort">
+<option value="new">Newest</option>
+<option value="az">A-Z</option>
+</select>
+<button id="theme">🌙 Theme</button>
+</div>
+</div>
+</header>
+
+<div class="stats">Images: <span id="count">0</span></div>
+
+<div class="drop" id="drop">Drag & Drop Images Here</div>
+
+<div class="gallery" id="gallery"></div>
+
+<div class="lightbox" id="lightbox">
+<span class="close">&times;</span>
+<span class="prev">&#10094;</span>
+<img id="preview">
+<span class="next">&#10095;</span>
+</div>
+
+<script>
+let images=JSON.parse(localStorage.getItem("proGallery"))||[
+{title:"Nature",image:"https://picsum.photos/id/1015/800/500",date:Date.now()},
+{title:"Mountain",image:"https://picsum.photos/id/1018/800/500",date:Date.now()-1},
+{title:"Dog",image:"https://picsum.photos/id/1025/800/500",date:Date.now()-2}
+];
+
+let current=0,view=[...images];
+
+function save(){localStorage.setItem("proGallery",JSON.stringify(images));}
+
+function render(data=view){
+document.getElementById("count").textContent=data.length;
+const g=document.getElementById("gallery");
+g.innerHTML="";
+data.forEach((img,i)=>{
+g.innerHTML+=`<div class="card">
+<img src="${img.image}" onclick="openBox(${i})">
+<div class="info">
+<h3>${img.title}</h3>
+<small>${new Date(img.date).toLocaleString()}</small>
+<div class="actions">
+<button onclick="downloadImg(${i})">Download</button>
+<button onclick="fav('${img.title}')">❤</button>
+<button onclick="removeImg(${i})">Delete</button>
+</div>
+</div></div>`;
+});
+view=data;
+}
+render();
+
+function addFiles(files){
+[...files].forEach(file=>{
+if(!file.type.startsWith("image/")) return;
+const r=new FileReader();
+r.onload=e=>{
+images.unshift({title:file.name,image:e.target.result,date:Date.now()});
+save(); render(images);
+};
+r.readAsDataURL(file);
+});
+}
+
+upload.onchange=e=>addFiles(e.target.files);
+
+drop.ondragover=e=>{e.preventDefault();}
+drop.ondrop=e=>{e.preventDefault();addFiles(e.dataTransfer.files);}
+
+search.oninput=()=>{
+const q=search.value.toLowerCase();
+render(images.filter(x=>x.title.toLowerCase().includes(q)));
+}
+
+sort.onchange=()=>{
+let arr=[...view];
+if(sort.value==="az") arr.sort((a,b)=>a.title.localeCompare(b.title));
+else arr.sort((a,b)=>b.date-a.date);
+render(arr);
+}
+
+function removeImg(i){
+const item=view[i];
+images=images.filter(x=>!(x.title===item.title && x.image===item.image));
+save(); render(images);
+}
+
+function downloadImg(i){
+const a=document.createElement("a");
+a.href=view[i].image;
+a.download=view[i].title;
+a.click();
+}
+
+function fav(name){
+let f=JSON.parse(localStorage.getItem("favorites"))||[];
+if(!f.includes(name)) f.push(name);
+localStorage.setItem("favorites",JSON.stringify(f));
+alert("Added to favorites");
+}
+
+const lb=document.getElementById("lightbox");
+const pv=document.getElementById("preview");
+
+function openBox(i){current=i;lb.style.display="flex";pv.src=view[current].image;}
+document.querySelector(".close").onclick=()=>lb.style.display="none";
+document.querySelector(".next").onclick=()=>{current=(current+1)%view.length;pv.src=view[current].image;}
+document.querySelector(".prev").onclick=()=>{current=(current-1+view.length)%view.length;pv.src=view[current].image;}
+
+document.getElementById("theme").onclick=()=>{
+document.body.classList.toggle("dark");
+localStorage.setItem("theme",document.body.classList.contains("dark"));
+}
+if(localStorage.getItem("theme")==="true") document.body.classList.add("dark");
+</script>
+</body>
+</html>
